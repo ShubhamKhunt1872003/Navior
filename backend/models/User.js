@@ -6,6 +6,7 @@ const userSchema = new Schema({
     password: { type: String, required: true },
     instagram: { type: String, default: null },
     facebook: { type: String, default: null },
+    mood: { type: String, default: "Relaxed" },
     current_location: {
         latitude: { type: Number, required: true },
         longitude: { type: Number, required: true }

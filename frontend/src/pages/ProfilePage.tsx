@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
   User, 
@@ -17,22 +18,81 @@ import {
   Settings,
   Trash2
 } from 'lucide-react';
+ import {getProfile, updateProfile} from '../api/profileApi';
+ import SnackbarAlert from '../components/SnackbarAlert';
 
 const ProfilePage = () => {
+  const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showSessionConfirm, setShowSessionConfirm] = useState(false);
   const [profileData, setProfileData] = useState({
-    name: 'Sarah Chen',
-    email: 'sarah.chen@email.com',
-    mood: 'Curious',
-    instagramUrl: 'https://instagram.com/sarahchen',
-    facebookUrl: 'https://facebook.com/sarahchen',
-    bio: 'Art history enthusiast who loves discovering hidden cultural gems and sharing stories with fellow travelers.',
-    location: 'Berlin, Germany',
-    joinedDate: '2023-03-15',
-    languages: ['English', 'German', 'Mandarin']
+    full_name: '',
+    email: '',
+    mood: '',
+    instagram: '',
+    facebook: '',
+    current_location: { latitude: 0, longitude: 0 },
+    joinedDate: '',
   });
 
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: '',
+    severity: 'success' as 'success' | 'error' | 'info' | 'warning',
+  });
+
+  const showSnackbar = (message: string, severity: 'success' | 'error' | 'info' | 'warning') => {
+    setSnackbar({
+      open: true,
+      message,
+      severity,
+    });
+  };
+
+  const handleCloseSnackbar = () => {
+    setSnackbar(prev => ({ ...prev, open: false }));
+  };
+
+  // Get token from localStorage
+  const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        if (!token) {
+          throw new Error('No authentication token found');
+        }
+        let response = await getProfile(token);
+        response = response.data;
+        setProfileData({
+          full_name: response.data.full_name || '',
+          email: response.data.email || '',
+          mood: response.data.mood || 'Curious',
+          instagram: response.data.instagram || '',
+          facebook: response.data.facebook || '',
+          current_location: response.data.current_location || { latitude: 0, longitude: 0 },
+          joinedDate: response.data.createdAt || new Date().toISOString(),
+
+        });
+        setEditData({
+          full_name: response.data.full_name || '',
+          email: response.data.email || '',
+          mood: response.data.mood || 'Curious',
+          instagram: response.data.instagram || '',
+          facebook: response.data.facebook || '',
+          current_location: response.data.current_location || { latitude: 0, longitude: 0 },
+          joinedDate: response.data.createdAt || new Date().toISOString()
+        });
+         showSnackbar('Successfully loaded profile data', 'success');
+      } catch (error) {
+        console.error('Failed to fetch profile:', error);
+        showSnackbar('Failed to load profile data', 'error');
+      }
+    };
+
+    fetchProfile();
+  }, [token]);
+  
   const [editData, setEditData] = useState(profileData);
 
   const moods = [
@@ -52,9 +112,19 @@ const ProfilePage = () => {
     setEditData({ ...editData, [e.target.name]: e.target.value });
   };
 
-  const handleSave = () => {
-    setProfileData(editData);
-    setIsEditing(false);
+  const handleSave = async () => {
+    try {
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+      await updateProfile(editData, token);
+      setProfileData(editData);
+      setIsEditing(false);
+      showSnackbar('Profile updated successfully!', 'success');
+    } catch (error) {
+      console.error('Failed to update profile:', error);
+      showSnackbar('Failed to update profile', 'error');
+    }
   };
 
   const handleCancel = () => {
@@ -62,9 +132,11 @@ const ProfilePage = () => {
     setIsEditing(false);
   };
 
-  const handleDeleteAccount = () => {
-    console.log('Account deletion requested');
-    setShowDeleteConfirm(false);
+  const handleLogoutAccount = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    navigate("/auth")// or your login route
+    setShowSessionConfirm(false);
     // In a real app, this would handle account deletion
   };
 
@@ -74,6 +146,12 @@ const ProfilePage = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 pt-8 pb-16">
+       <SnackbarAlert
+          open={snackbar.open}
+          message={snackbar.message}
+          severity={snackbar.severity}
+          onClose={handleCloseSnackbar}
+        />
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
@@ -104,23 +182,16 @@ const ProfilePage = () => {
                 <div className="flex items-center space-x-6">
                   <div className="relative">
                     <div className="avatar text-2xl w-20 h-20">
-                      {getInitials(profileData.name)}
+                      {getInitials(profileData.full_name)}
                     </div>
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
-                      className="absolute -bottom-2 -right-2 w-8 h-8 bg-emerald-600 text-white rounded-full flex items-center justify-center hover:bg-emerald-700 transition-colors duration-200"
-                    >
-                      <Camera className="w-4 h-4" />
-                    </motion.button>
                   </div>
                   <div>
                     <h2 className="text-2xl font-bold text-gray-800">
-                      {profileData.name}
+                      {profileData.full_name}
                     </h2>
                     <p className="text-gray-600 flex items-center">
                       <MapPin className="w-4 h-4 mr-1" />
-                      {profileData.location}
+                      {profileData.current_location.latitude}
                     </p>
                     <p className="text-sm text-gray-500 flex items-center mt-1">
                       <Calendar className="w-4 h-4 mr-1" />
@@ -162,8 +233,8 @@ const ProfilePage = () => {
                     <label className="form-label">Full Name</label>
                     <input
                       type="text"
-                      name="name"
-                      value={isEditing ? editData.name : profileData.name}
+                      name="full_name"
+                      value={isEditing ? editData.full_name : profileData.full_name}
                       onChange={handleInputChange}
                       disabled={!isEditing}
                       className={`form-input ${!isEditing ? 'bg-gray-50' : ''}`}
@@ -186,7 +257,7 @@ const ProfilePage = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-1">
                   <div>
                     <label className="form-label">Current Mood</label>
                     <select
@@ -201,33 +272,6 @@ const ProfilePage = () => {
                       ))}
                     </select>
                   </div>
-                  
-                  <div>
-                    <label className="form-label">Location</label>
-                    <div className="relative">
-                      <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                      <input
-                        type="text"
-                        name="location"
-                        value={isEditing ? editData.location : profileData.location}
-                        onChange={handleInputChange}
-                        disabled={!isEditing}
-                        className={`form-input pl-12 ${!isEditing ? 'bg-gray-50' : ''}`}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="form-label">Bio</label>
-                  <textarea
-                    name="bio"
-                    value={isEditing ? editData.bio : profileData.bio}
-                    onChange={handleInputChange}
-                    disabled={!isEditing}
-                    rows={3}
-                    className={`form-input resize-none ${!isEditing ? 'bg-gray-50' : ''}`}
-                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -237,8 +281,8 @@ const ProfilePage = () => {
                       <Instagram className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                       <input
                         type="url"
-                        name="instagramUrl"
-                        value={isEditing ? editData.instagramUrl : profileData.instagramUrl}
+                        name="instagram"
+                        value={isEditing ? editData.instagram : profileData.instagram}
                         onChange={handleInputChange}
                         disabled={!isEditing}
                         placeholder="https://instagram.com/yourusername"
@@ -253,29 +297,14 @@ const ProfilePage = () => {
                       <Facebook className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                       <input
                         type="url"
-                        name="facebookUrl"
-                        value={isEditing ? editData.facebookUrl : profileData.facebookUrl}
+                        name="facebook"
+                        value={isEditing ? editData.facebook : profileData.facebook}
                         onChange={handleInputChange}
                         disabled={!isEditing}
                         placeholder="https://facebook.com/yourusername"
                         className={`form-input pl-12 ${!isEditing ? 'bg-gray-50' : ''}`}
                       />
                     </div>
-                  </div>
-                </div>
-
-                {/* Languages */}
-                <div>
-                  <label className="form-label">Languages</label>
-                  <div className="flex flex-wrap gap-2">
-                    {profileData.languages.map((language) => (
-                      <span
-                        key={language}
-                        className="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-sm font-medium"
-                      >
-                        {language}
-                      </span>
-                    ))}
                   </div>
                 </div>
 
@@ -354,77 +383,34 @@ const ProfilePage = () => {
               </div>
             </motion.div>
 
-            {/* Quick Actions */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="card p-6"
-            >
-              <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center">
-                <Settings className="w-5 h-5 mr-2 text-emerald-600" />
-                Quick Actions
-              </h3>
-              <div className="space-y-3">
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="w-full text-left px-4 py-3 rounded-lg bg-gray-50 hover:bg-emerald-50 hover:text-emerald-600 transition-all duration-200"
-                >
-                  Change Password
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="w-full text-left px-4 py-3 rounded-lg bg-gray-50 hover:bg-emerald-50 hover:text-emerald-600 transition-all duration-200"
-                >
-                  Privacy Settings
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="w-full text-left px-4 py-3 rounded-lg bg-gray-50 hover:bg-emerald-50 hover:text-emerald-600 transition-all duration-200"
-                >
-                  Notification Settings
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="w-full text-left px-4 py-3 rounded-lg bg-gray-50 hover:bg-emerald-50 hover:text-emerald-600 transition-all duration-200"
-                >
-                  Export Data
-                </motion.button>
-              </div>
-            </motion.div>
-
-            {/* Danger Zone */}
+            {/* Logout Zone */}
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6, delay: 0.4 }}
-              className="card p-6 border-red-200"
+              className="card p-6 border-orange-200"
             >
-              <h3 className="text-lg font-semibold text-red-600 mb-4 flex items-center">
-                <Trash2 className="w-5 h-5 mr-2" />
-                Danger Zone
+              <h3 className="text-lg font-semibold text-orange-600 mb-4 flex items-center">
+                <Settings className="w-5 h-5 mr-2" />
+                Session
               </h3>
               <p className="text-sm text-gray-600 mb-4">
-                Once you delete your account, there is no going back. Please be certain.
+                Ready to leave? You can log out and come back anytime.
               </p>
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => setShowDeleteConfirm(true)}
-                className="w-full bg-red-50 text-red-600 px-4 py-3 rounded-lg font-medium hover:bg-red-100 transition-colors duration-200"
+                onClick={() => setShowSessionConfirm(true)}
+                className="w-full bg-orange-50 text-orange-600 px-4 py-3 rounded-lg font-medium hover:bg-orange-100 transition-colors duration-200"
               >
-                Delete Account
+                Log Out
               </motion.button>
             </motion.div>
           </div>
         </div>
 
         {/* Delete Confirmation Modal */}
-        {showDeleteConfirm && (
+        {showSessionConfirm && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -440,16 +426,16 @@ const ProfilePage = () => {
                   <Trash2 className="w-8 h-8 text-red-600" />
                 </div>
                 <h3 className="text-xl font-semibold text-gray-800 mb-2">
-                  Delete Account
+                  Logout Account
                 </h3>
                 <p className="text-gray-600 mb-6">
-                  Are you sure you want to delete your account? This action cannot be undone and you will lose all your data.
+                  Are you sure you want to leave your session? 
                 </p>
                 <div className="flex items-center space-x-4">
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => setShowDeleteConfirm(false)}
+                    onClick={() => setShowSessionConfirm(false)}
                     className="flex-1 btn-secondary"
                   >
                     Cancel
@@ -457,14 +443,15 @@ const ProfilePage = () => {
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={handleDeleteAccount}
+                    onClick={handleLogoutAccount}
                     className="flex-1 bg-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-700 transition-colors duration-200"
                   >
-                    Delete
+                    Logout
                   </motion.button>
                 </div>
               </div>
             </motion.div>
+            
           </motion.div>
         )}
       </div>

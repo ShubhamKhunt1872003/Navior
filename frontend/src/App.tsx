@@ -22,14 +22,17 @@ function App() {
         <AnimatePresence mode="wait">
           <Routes>
             <Route path="/" element={
-              <motion.div
+              <>
+                <Navbar />
+                <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.3 }}
-              >
-                <LandingPage />
-              </motion.div>
+                >
+                  <LandingPage />
+                </motion.div>
+              </>
             } />
             <Route path="/auth" element={
               <motion.div

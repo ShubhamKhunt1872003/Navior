@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
   MapPin, 
@@ -9,12 +9,20 @@ import {
   Menu, 
   X, 
   Compass,
-  Sparkles
+  Sparkles,
+  LogOut
 } from 'lucide-react';
 
 const Navbar = () => {
+  const token = localStorage.getItem('token');
+  const user = token ? JSON.parse(localStorage.getItem('user') || '{}') : null;
+  const initial = user?.name ? user.name.charAt(0).toUpperCase() : '';
+
   const [isOpen, setIsOpen] = useState(false);
+  const [showLogout, setShowLogout] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const logoutRef = useRef<HTMLDivElement>(null);
 
   const navItems = [
     { path: '/explore', label: 'Explore', icon: Compass },
@@ -25,6 +33,31 @@ const Navbar = () => {
   ];
 
   const isActive = (path: string) => location.pathname === path;
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    navigate('/');
+    setShowLogout(false);
+  };
+
+  const toggleLogout = () => {
+    setShowLogout(!showLogout);
+  };
+
+  // Close logout when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (logoutRef.current && !logoutRef.current.contains(event.target as Node)) {
+        setShowLogout(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   return (
     <motion.nav
@@ -51,7 +84,7 @@ const Navbar = () => {
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center space-x-8">
-            {navItems.map((item) => {
+            {token && navItems.map((item) => {
               const Icon = item.icon;
               return (
                 <Link
@@ -70,15 +103,45 @@ const Navbar = () => {
             })}
           </div>
 
-          {/* User Avatar */}
-          <div className="hidden md:flex items-center">
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="avatar cursor-pointer"
-            >
-              U
-            </motion.div>
+          {/* User Avatar / Login Buttons */}
+          <div className="hidden md:flex items-center space-x-4">
+            {token ? (
+              <div className="relative" ref={logoutRef}>
+                <motion.div
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={toggleLogout}
+                  className="avatar cursor-pointer bg-emerald-600 text-white rounded-full w-8 h-8 flex items-center justify-center font-semibold text-lg"
+                  title={initial}
+                >
+                  {initial ? initial : 'N'}
+                </motion.div>
+                
+                {/* Logout Button */}
+                {showLogout && (
+                  <motion.button
+                    initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                    transition={{ duration: 0.2 }}
+                    onClick={handleLogout}
+                    className="absolute top-full mt-2 right-0 bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors duration-200 flex items-center space-x-2 whitespace-nowrap shadow-lg z-50"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Logout</span>
+                  </motion.button>
+                )}
+              </div>
+            ) : (
+              <>
+                <Link to="/auth" className="btn-secondary">
+                  Login
+                </Link>
+                <Link to="/auth" className="btn-primary">
+                  Get Started
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Mobile menu button */}
@@ -100,28 +163,68 @@ const Navbar = () => {
           className="md:hidden overflow-hidden"
         >
           <div className="py-4 space-y-2">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
+            {token ? (
+              <>
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => setIsOpen(false)}
+                      className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
+                        isActive(item.path)
+                          ? 'text-emerald-600 bg-emerald-50'
+                          : 'text-gray-600 hover:text-emerald-600 hover:bg-emerald-50'
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+                
+                {/* Mobile User Section */}
+                <div className="border-t border-gray-200 pt-4 mt-4">
+                  <div className="flex items-center space-x-3 px-4 py-3 mb-2">
+                    <div className="avatar bg-emerald-600 text-white rounded-full w-8 h-8 flex items-center justify-center font-semibold">
+                      {initial ? initial : 'N'}
+                    </div>
+                    <span className="text-sm font-medium text-gray-600">Profile</span>
+                  </div>
+                  
+                  {/* Mobile Logout Button */}
+                  <motion.button
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => {
+                      setIsOpen(false);
+                      handleLogout();
+                    }}
+                    className="flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium text-red-600 hover:text-red-700 hover:bg-red-50 transition-all duration-200 w-full text-left"
+                  >
+                    <LogOut className="w-5 h-5" />
+                    <span>Logout</span>
+                  </motion.button>
+                </div>
+              </>
+            ) : (
+              <>
                 <Link
-                  key={item.path}
-                  to={item.path}
+                  to="/auth"
                   onClick={() => setIsOpen(false)}
-                  className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    isActive(item.path)
-                      ? 'text-emerald-600 bg-emerald-50'
-                      : 'text-gray-600 hover:text-emerald-600 hover:bg-emerald-50'
-                  }`}
+                  className="flex items-center justify-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium bg-gray-100 text-gray-800 hover:bg-gray-200"
                 >
-                  <Icon className="w-5 h-5" />
-                  <span>{item.label}</span>
+                  <span>Login</span>
                 </Link>
-              );
-            })}
-            <div className="flex items-center space-x-3 px-4 py-3">
-              <div className="avatar">U</div>
-              <span className="text-sm font-medium text-gray-600">Profile</span>
-            </div>
+                <Link
+                  to="/auth"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center justify-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700"
+                >
+                  <span>Get Started</span>
+                </Link>
+              </>
+            )}
           </div>
         </motion.div>
       </div>

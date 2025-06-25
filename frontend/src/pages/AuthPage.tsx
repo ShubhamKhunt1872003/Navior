@@ -1,27 +1,73 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { MapPin, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { loginUser, registerUser } from '../api/authApi';
+import SnackbarAlert from '../components/SnackbarAlert';
+import { getCurrentLocation } from '../utils/location';
 
 const AuthPage = () => {
+  const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: '',
+    severity: 'success' as 'success' | 'error' | 'info' | 'warning',
+  });
+  const showSnackbar = (message: string, severity: 'success' | 'error' | 'info' | 'warning') => {
+    setSnackbar({ open: true, message, severity });
+  };
+
+  const handleCloseSnackbar = () => {
+    setSnackbar((prev) => ({ ...prev, open: false }));
+  };
+
   const [formData, setFormData] = useState({
-    name: '',
+    full_name: '',
     email: '',
     password: '',
-    instagramUrl: '',
-    facebookUrl: ''
+    instagram: '',
+    facebook: ''
   });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle form submission
-    console.log('Form submitted:', formData);
+    try {
+      const location = await getCurrentLocation();
+      if (isLogin) {
+        const res = await loginUser({
+          email: formData.email,
+          password: formData.password,
+           current_location: location
+        });
+        showSnackbar('Login successful!', 'success');
+        console.log('Login Response:', res.data);
+        localStorage.setItem('token', res.data.token);
+        localStorage.setItem('user', JSON.stringify({
+          name: res.data.user.full_name,  // assuming API returns user info under res.data.user
+          email: res.data.user.email, // optional
+          // add any other info you want here
+        }));
+        navigate('/'); // Redirect after login
+      } else {
+        const res = await registerUser({
+        ...formData,
+        current_location: location
+      });
+        showSnackbar('Registration successful!', 'success');
+        console.log('Registration Response:', res.data);
+        // Optionally switch to login tab
+        setIsLogin(true);
+      }
+    } catch (err: any) {
+      console.error(err);
+      showSnackbar(err.response?.data?.message || 'Something went wrong', 'error');
+    }
   };
 
   return (
@@ -95,8 +141,8 @@ const AuthPage = () => {
                 <label className="form-label">Full Name</label>
                 <input
                   type="text"
-                  name="name"
-                  value={formData.name}
+                  name="full_name"
+                  value={formData.full_name}
                   onChange={handleInputChange}
                   placeholder="Enter your full name"
                   className="form-input"
@@ -152,8 +198,8 @@ const AuthPage = () => {
                   <label className="form-label">Instagram Profile (Optional)</label>
                   <input
                     type="url"
-                    name="instagramUrl"
-                    value={formData.instagramUrl}
+                    name="instagram"
+                    value={formData.instagram}
                     onChange={handleInputChange}
                     placeholder="https://instagram.com/yourusername"
                     className="form-input"
@@ -164,8 +210,8 @@ const AuthPage = () => {
                   <label className="form-label">Facebook Profile (Optional)</label>
                   <input
                     type="url"
-                    name="facebookUrl"
-                    value={formData.facebookUrl}
+                    name="facebook"
+                    value={formData.facebook}
                     onChange={handleInputChange}
                     placeholder="https://facebook.com/yourusername"
                     className="form-input"
@@ -224,6 +270,12 @@ const AuthPage = () => {
             Admin Access
           </Link>
         </div>
+        <SnackbarAlert
+          open={snackbar.open}
+          message={snackbar.message}
+          severity={snackbar.severity}
+          onClose={handleCloseSnackbar}
+        />
       </motion.div>
     </div>
   );
