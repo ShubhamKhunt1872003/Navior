@@ -1,4 +1,3 @@
-// src/api/profileApi.ts
 import axios from 'axios';
 
 const BASE_URL = 'http://localhost:3000/api';
@@ -19,5 +18,3 @@ export const updateProfile = (profileData: any, token: string) => {
   });
 };
 
-// Optionally, you can keep the named export like this:
-// export default { getProfile, updateProfile };
