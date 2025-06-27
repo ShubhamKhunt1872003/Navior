@@ -6,6 +6,7 @@ import Footer from './components/Footer';
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 import ExplorePage from './pages/ExplorePage';
+import MapViewPage from './pages/MapViewPage';
 import LocationManagerPage from './pages/LocationManagerPage';
 import MoodMatchPage from './pages/MoodMatchPage';
 import CompanionPage from './pages/CompanionPage';
@@ -25,10 +26,10 @@ function App() {
               <>
                 <Navbar />
                 <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.3 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
                 >
                   <LandingPage />
                 </motion.div>
@@ -56,6 +57,19 @@ function App() {
                   <ExplorePage />
                 </motion.div>
                 <Footer />
+              </>
+            } />
+            <Route path="/map-view" element={
+              <>
+                <Navbar />
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <MapViewPage />
+                </motion.div>
               </>
             } />
             <Route path="/location-manager" element={

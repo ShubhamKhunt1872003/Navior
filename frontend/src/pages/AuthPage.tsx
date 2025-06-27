@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState,useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { MapPin, Eye, EyeOff, ArrowLeft } from 'lucide-react';
@@ -15,6 +15,14 @@ const AuthPage = () => {
     message: '',
     severity: 'success' as 'success' | 'error' | 'info' | 'warning',
   });
+  useEffect(() => {
+    // Check if token exists in localStorage
+    const token = localStorage.getItem('token');
+    if (token) {
+      navigate('/'); // Redirect to home if logged in
+    }
+  }, [navigate]);
+
   const showSnackbar = (message: string, severity: 'success' | 'error' | 'info' | 'warning') => {
     setSnackbar({ open: true, message, severity });
   };

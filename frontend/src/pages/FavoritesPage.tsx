@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Heart, 
@@ -8,81 +8,80 @@ import {
   Trash2, 
   ExternalLink,
   Calendar,
-  Camera
+  Camera,
+  Loader,
+  AlertCircle,
+  Filter
 } from 'lucide-react';
+import { getPlaces, removeFavorite } from '../api/placeApi';
+import { Place } from '../types/Place';
 
 const FavoritesPage = () => {
-  const [favorites, setFavorites] = useState([
-    {
-      id: 1,
-      name: 'Brandenburg Gate',
-      location: 'Berlin, Germany',
-      type: 'Monument',
-      rating: 4.8,
-      image: 'https://images.pexels.com/photos/1363876/pexels-photo-1363876.jpeg',
-      savedDate: '2024-01-15',
-      description: 'Iconic neoclassical monument and symbol of German reunification.',
-      openHours: '24/7',
-      lastVisited: null
-    },
-    {
-      id: 2,
-      name: 'Pergamon Museum',
-      location: 'Berlin, Germany',
-      type: 'Museum',
-      rating: 4.7,
-      image: 'https://images.pexels.com/photos/2901209/pexels-photo-2901209.jpeg',
-      savedDate: '2024-01-12',
-      description: 'World-renowned museum showcasing ancient architectural masterpieces.',
-      openHours: '10:00 - 18:00',
-      lastVisited: '2024-01-20'
-    },
-    {
-      id: 3,
-      name: 'Neues Museum',
-      location: 'Berlin, Germany',
-      type: 'Museum',
-      rating: 4.7,
-      image: 'https://images.pexels.com/photos/2901209/pexels-photo-2901209.jpeg',
-      savedDate: '2024-01-10',
-      description: 'Home to the famous bust of Nefertiti and Egyptian collections.',
-      openHours: '10:00 - 18:00',
-      lastVisited: null
-    },
-    {
-      id: 4,
-      name: 'East Side Gallery',
-      location: 'Berlin, Germany',
-      type: 'Art Gallery',
-      rating: 4.6,
-      image: 'https://images.pexels.com/photos/1363876/pexels-photo-1363876.jpeg',
-      savedDate: '2024-01-08',
-      description: 'Longest remaining section of the Berlin Wall, now an open-air gallery.',
-      openHours: '24/7',
-      lastVisited: '2024-01-18'
-    }
-  ]);
-
+  const [favorites, setFavorites] = useState<Place[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedFilter, setSelectedFilter] = useState('all');
 
   const filters = [
     { id: 'all', label: 'All Favorites' },
-    { id: 'museums', label: 'Museums' },
-    { id: 'monuments', label: 'Monuments' },
-    { id: 'galleries', label: 'Art Galleries' },
-    { id: 'visited', label: 'Visited' },
-    { id: 'planned', label: 'To Visit' }
+    { id: 'museum', label: 'Museums' },
+    { id: 'artwork', label: 'Artwork' },
+    { id: 'bench', label: 'Bench' },
+    { id: 'clock', label: 'Clock' },
+    { id: 'gallery', label: 'Art Galleries' },
+    { id: 'restaurant', label: 'Restaurants' },
+    { id: 'theatre', label: 'Theatre' },
+    { id: 'attraction', label: 'Attractions' }
   ];
+
+  const fetchFavorites = async () => {
+    setLoading(true);
+    setError(null);
+    
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      // Use the same getPlaces API but with favorites=true
+      const response = await getPlaces(token, 1, 100, '', '', true);
+      setFavorites(response.data.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+      console.error('Error fetching favorites:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchFavorites();
+  }, []);
 
   const filteredFavorites = favorites.filter(item => {
     if (selectedFilter === 'all') return true;
-    if (selectedFilter === 'visited') return item.lastVisited !== null;
-    if (selectedFilter === 'planned') return item.lastVisited === null;
-    return item.type.toLowerCase().includes(selectedFilter.slice(0, -1));
+    return item.type === selectedFilter;
   });
 
-  const removeFavorite = (id: number) => {
-    setFavorites(favorites.filter(item => item.id !== id));
+  const handleRemoveFavorite = async (placeId: string) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) throw new Error('Not authenticated');
+
+      // Optimistic UI update
+      setFavorites(prev => prev.filter(item => item._id !== placeId));
+
+      // API call to remove favorite
+      await removeFavorite(token, placeId);
+
+      // Optional: Refresh data to ensure sync
+      // await fetchFavorites();
+    } catch (err) {
+      console.error('Error removing favorite:', err);
+      // Revert on error
+      fetchFavorites();
+    }
   };
 
   const formatDate = (dateString: string) => {
@@ -92,6 +91,68 @@ const FavoritesPage = () => {
       year: 'numeric'
     });
   };
+
+  // Color gradients for letter avatars
+  const gradientColors = [
+    'from-blue-500 to-blue-600',
+    'from-emerald-500 to-emerald-600',
+    'from-purple-500 to-purple-600',
+    'from-pink-500 to-pink-600',
+    'from-orange-500 to-orange-600',
+    'from-red-500 to-red-600',
+    'from-indigo-500 to-indigo-600',
+    'from-teal-500 to-teal-600',
+    'from-cyan-500 to-cyan-600',
+    'from-amber-500 to-amber-600'
+  ];
+
+  const getGradientColor = (name: string) => {
+    const index = name.charCodeAt(0) % gradientColors.length;
+    return gradientColors[index];
+  };
+
+  const getPlaceInitial = (name: string) => {
+    return name.charAt(0).toUpperCase();
+  };
+
+  const getLocationString = (location: Place['location']) => {
+    return location.city || 'Location not specified';
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading your favorites...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md">
+          <div className="flex items-center space-x-3">
+            <AlertCircle className="w-6 h-6 text-red-600" />
+            <div>
+              <h3 className="text-lg font-semibold text-red-800">Error Loading Favorites</h3>
+              <p className="text-red-600">{error}</p>
+            </div>
+          </div>
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={fetchFavorites}
+            className="mt-4 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors duration-200"
+          >
+            Try Again
+          </motion.button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 pt-8 pb-16">
@@ -116,12 +177,6 @@ const FavoritesPage = () => {
               <div className="text-center">
                 <div className="text-2xl font-bold text-emerald-600">{favorites.length}</div>
                 <div className="text-sm text-gray-500">Saved Sites</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-emerald-600">
-                  {favorites.filter(f => f.lastVisited).length}
-                </div>
-                <div className="text-sm text-gray-500">Visited</div>
               </div>
             </div>
           </div>
@@ -170,40 +225,37 @@ const FavoritesPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredFavorites.map((item, index) => (
               <motion.div
-                key={item.id}
+                key={item._id}
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: index * 0.1 }}
                 whileHover={{ y: -10 }}
                 className="card overflow-hidden group cursor-pointer"
               >
-                {/* Image */}
+                {/* Letter Avatar Header */}
                 <div className="relative h-48 overflow-hidden">
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  
-                  {/* Status Badge */}
-                  <div className={`absolute top-4 left-4 px-3 py-1 rounded-full text-sm font-medium ${
-                    item.lastVisited 
-                      ? 'bg-green-500 text-white' 
-                      : 'bg-blue-500 text-white'
-                  }`}>
-                    {item.lastVisited ? 'Visited' : 'To Visit'}
+                  <div className={`w-full h-full bg-gradient-to-br ${getGradientColor(item?.name || item.type)} flex items-center justify-center`}>
+                    <div className="text-center text-white">
+                      <div className="text-6xl font-bold mb-2">
+                        {getPlaceInitial(item?.name || item.type)}
+                      </div>
+                      <div className="text-sm font-medium opacity-90 px-4">
+                        {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
+                      </div>
+                    </div>
                   </div>
-
+                  
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  
                   {/* Remove Button */}
                   <motion.button
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      removeFavorite(item.id);
+                      handleRemoveFavorite(item._id);
                     }}
-                    className="absolute top-4 right-4 w-10 h-10 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors duration-200 opacity-0 group-hover:opacity-100"
+                    className="absolute top-4 right-4 w-10 h-10 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors duration-200"
                   >
                     <Trash2 className="w-5 h-5" />
                   </motion.button>
@@ -213,41 +265,25 @@ const FavoritesPage = () => {
                 <div className="p-6">
                   <div className="flex items-start justify-between mb-2">
                     <h3 className="text-xl font-semibold text-gray-800 group-hover:text-emerald-600 transition-colors duration-200">
-                      {item.name}
+                      {item?.name || 'Unnamed Site'}
                     </h3>
-                    <div className="flex items-center space-x-1 text-sm text-gray-500">
-                      <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                      <span className="font-medium">{item.rating}</span>
-                    </div>
                   </div>
 
                   <div className="flex items-center text-gray-600 mb-2">
                     <MapPin className="w-4 h-4 mr-1" />
-                    <span className="text-sm">{item.location}</span>
+                    <span className="text-sm">{getLocationString(item.location)}</span>
                   </div>
 
-                  <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-sm font-medium mb-3">
+                  <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-sm font-medium mb-3 capitalize">
                     {item.type}
                   </span>
 
-                  <p className="text-sm text-gray-600 mb-4 line-clamp-2">
-                    {item.description}
-                  </p>
-
                   {/* Details */}
                   <div className="space-y-2 mb-4">
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Clock className="w-4 h-4 mr-2" />
-                      <span>{item.openHours}</span>
-                    </div>
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Calendar className="w-4 h-4 mr-2" />
-                      <span>Saved on {formatDate(item.savedDate)}</span>
-                    </div>
-                    {item.lastVisited && (
-                      <div className="flex items-center text-sm text-green-600">
-                        <Camera className="w-4 h-4 mr-2" />
-                        <span>Visited on {formatDate(item.lastVisited)}</span>
+                    {item.opening_hours && (
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Clock className="w-4 h-4 mr-2" />
+                        <span>{item.opening_hours}</span>
                       </div>
                     )}
                   </div>

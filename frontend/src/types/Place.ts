@@ -1,3 +1,4 @@
+// src/types/Place.ts
 export interface Place {
   _id: string;
   name: string;

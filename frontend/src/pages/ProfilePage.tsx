@@ -144,6 +144,33 @@ const ProfilePage = () => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
+    const [locationName, setLocationName] = useState('Loading location...');
+
+  useEffect(() => {
+    const fetchLocationName = async () => {
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${profileData.current_location.latitude}&lon=${profileData.current_location.longitude}&zoom=10`
+        );
+        const data = await response.json();
+        
+        // Extract the most relevant location name
+        const address = data.address;
+        const name = address.city || address.town || address.village || 
+                    address.county || address.state || address.country;
+        
+        setLocationName(name || 'Location not found');
+      } catch (error) {
+        console.error('Error fetching location:', error);
+        setLocationName('Error loading location');
+      }
+    };
+
+    if (profileData.current_location.latitude && profileData.current_location.longitude) {
+      fetchLocationName();
+    }
+  }, [profileData.current_location.latitude, profileData.current_location.longitude]);
+
   return (
     <div className="min-h-screen bg-gray-50 pt-8 pb-16">
        <SnackbarAlert
@@ -191,7 +218,7 @@ const ProfilePage = () => {
                     </h2>
                     <p className="text-gray-600 flex items-center">
                       <MapPin className="w-4 h-4 mr-1" />
-                      {profileData.current_location.latitude}
+                      <span className="truncate">{locationName}</span>
                     </p>
                     <p className="text-sm text-gray-500 flex items-center mt-1">
                       <Calendar className="w-4 h-4 mr-1" />

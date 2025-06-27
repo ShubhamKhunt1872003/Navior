@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import { getPlaces } from '../api/placeApi';
-import { Place } from '../types/Profile';
+import { getPlaces, addFavorite, removeFavorite } from '../api/placeApi';
+import { Place } from '../types/Place';
 import { 
   Search, 
   Filter, 
@@ -30,7 +30,8 @@ import {
   Wifi,
   Car,
   CreditCard,
-  Utensils
+  Utensils,
+  Map as MapIcon
 } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -42,7 +43,6 @@ L.Icon.Default.mergeOptions({
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
-
 
 const ExplorePage = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -61,12 +61,12 @@ const ExplorePage = () => {
   const filters = [
     { id: '', label: 'All Sites' },
     { id: 'museum', label: 'Museums' },
-    { id: 'monument', label: 'Monuments' },
-    { id: 'temple', label: 'Temples' },
-    { id: 'heritage', label: 'Heritage Sites' },
+    { id: 'artwork', label: 'Artwork' },
+    { id: 'bench', label: 'Bench' },
+    { id: 'clock', label: 'Clock' },
     { id: 'gallery', label: 'Art Galleries' },
     { id: 'restaurant', label: 'Restaurants' },
-    { id: 'cafe', label: 'Cafes' },
+    { id: 'theatre', label: 'theatre' },
     { id: 'attraction', label: 'Attractions' }
   ];
 
@@ -125,14 +125,7 @@ const ExplorePage = () => {
       const response = await getPlaces(token, page, itemsPerPage, search, category);
       const { total, page: currentPage, limit, totalPages, data } = response.data;
 
-      // Add favorites from localStorage
-      const favorites = JSON.parse(localStorage.getItem('favorites') || '[]');
-      const placesWithFavorites = data.map((place: Place) => ({
-        ...place,
-        isFavorite: favorites.includes(place._id)
-      }));
-
-      setPlaces(placesWithFavorites);
+      setPlaces(data);
       setTotalPages(totalPages);
       setTotalResults(total);
       setCurrentPage(currentPage);
@@ -163,26 +156,39 @@ const ExplorePage = () => {
     }
   }, [currentPage]);
 
-  const toggleFavorite = (placeId: string) => {
+  const toggleFavorite = async (placeId: string) => {
     setFavoriteAnimation(placeId);
     
-    // Update local state
-    setPlaces(prev => prev.map(place => 
-      place._id === placeId ? { ...place, isFavorite: !place.isFavorite } : place
-    ));
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) throw new Error('Not authenticated');
 
-    // Update localStorage
-    const favorites = JSON.parse(localStorage.getItem('favorites') || '[]');
-    const updatedFavorites = favorites.includes(placeId)
-      ? favorites.filter((id: string) => id !== placeId)
-      : [...favorites, placeId];
-    localStorage.setItem('favorites', JSON.stringify(updatedFavorites));
-    
-    // Remove animation after delay
-    setTimeout(() => setFavoriteAnimation(null), 600);
+      const place = places.find(p => p._id === placeId);
+      if (!place) return;
 
-    // Here you would also call your API to update favorites on the server
-    // updateFavoriteOnServer(placeId, !place.isFavorite);
+      // Optimistic UI update
+      setPlaces(prev => prev.map(p => 
+        p._id === placeId ? { ...p, isFavorite: !p.isFavorite } : p
+      ));
+
+      // API call
+      if (place.isFavorite) {
+        await removeFavorite(token, placeId);
+      } else {
+        await addFavorite(token, placeId);
+      }
+
+      // Optional: Refresh data to ensure sync
+      //await fetchPlaces(currentPage, searchQuery, selectedFilter);
+    } catch (err) {
+      console.error('Error toggling favorite:', err);
+      // Revert on error
+      setPlaces(prev => prev.map(p => 
+        p._id === placeId ? { ...p, isFavorite: !p.isFavorite } : p
+      ));
+    } finally {
+      setTimeout(() => setFavoriteAnimation(null), 600);
+    }
   };
 
   const openSiteModal = (place: Place) => {
@@ -273,11 +279,11 @@ const ExplorePage = () => {
               </p>
             </div>
             <Link
-              to="/location-manager"
+              to="/map-view"
               className="hidden md:flex items-center space-x-2 bg-emerald-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-emerald-700 transition-all duration-200 shadow-lg hover:shadow-xl"
             >
-              <Settings className="w-5 h-5" />
-              <span>Manage Sites</span>
+              <MapIcon className="w-5 h-5" />
+              <span>Map View</span>
             </Link>
           </div>
         </motion.div>
@@ -301,7 +307,7 @@ const ExplorePage = () => {
             />
           </div>
 
-          {/* Filter Tabs and Manage Button */}
+          {/* Filter Tabs and Map View Button */}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap gap-2">
               {filters.map((filter) => (
@@ -321,13 +327,13 @@ const ExplorePage = () => {
               ))}
             </div>
             
-            {/* Mobile Manage Button */}
+            {/* Mobile Map View Button */}
             <Link
-              to="/location-manager"
+              to="/map-view"
               className="md:hidden flex items-center space-x-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-all duration-200"
             >
-              <Plus className="w-4 h-4" />
-              <span>Manage</span>
+              <MapIcon className="w-4 h-4" />
+              <span>Map View</span>
             </Link>
           </div>
         </motion.div>
@@ -402,10 +408,10 @@ const ExplorePage = () => {
               >
                 {/* Letter Avatar Header */}
                 <div className="relative h-48 overflow-hidden">
-                  <div className={`w-full h-full bg-gradient-to-br ${getGradientColor(place.name)} flex items-center justify-center`}>
+                  <div className={`w-full h-full bg-gradient-to-br ${getGradientColor(place?.name || place.type)} flex items-center justify-center`}>
                     <div className="text-center text-white">
                       <div className="text-6xl font-bold mb-2">
-                        {getPlaceInitial(place.name)}
+                        {getPlaceInitial(place?.name || place.type)}
                       </div>
                       <div className="text-sm font-medium opacity-90 px-4">
                         {place.type.charAt(0).toUpperCase() + place.type.slice(1)}
@@ -456,12 +462,12 @@ const ExplorePage = () => {
                 <div className="p-6">
                   <div className="flex items-start justify-between mb-2">
                     <h3 className="text-xl font-semibold text-gray-800 group-hover:text-emerald-600 transition-colors duration-200 line-clamp-1">
-                      {place.name}
+                      {place?.name || 'Unnamed Site'}
                     </h3>
-                    <div className="flex items-center space-x-1 text-sm text-gray-500">
+                    {/*<div className="flex items-center space-x-1 text-sm text-gray-500">
                       <Star className="w-4 h-4 text-yellow-400 fill-current" />
                       <span className="font-medium">4.5</span>
-                    </div>
+                    </div>*/}
                   </div>
 
                   <p className="text-gray-600 mb-2 flex items-center">
@@ -643,9 +649,9 @@ const ExplorePage = () => {
               >
                 Clear Filters
               </button>
-              <Link to="/location-manager" className="btn-secondary">
+              {/*<Link to="/location-manager" className="btn-secondary">
                 Add New Sites
-              </Link>
+              </Link>*/}
             </div>
           </motion.div>
         )}
@@ -670,10 +676,10 @@ const ExplorePage = () => {
             >
               {/* Modal Header */}
               <div className="relative">
-                <div className={`w-full h-64 bg-gradient-to-br ${getGradientColor(selectedSite.name)} flex items-center justify-center`}>
+                <div className={`w-full h-64 bg-gradient-to-br ${getGradientColor(selectedSite?.name || selectedSite.type)} flex items-center justify-center`}>
                   <div className="text-center text-white">
                     <div className="text-8xl font-bold mb-4">
-                      {getPlaceInitial(selectedSite.name)}
+                      {getPlaceInitial(selectedSite?.name || selectedSite.type)}
                     </div>
                     <div className="text-lg font-medium opacity-90">
                       {selectedSite.type.charAt(0).toUpperCase() + selectedSite.type.slice(1)}
@@ -708,17 +714,17 @@ const ExplorePage = () => {
 
                 {/* Title Overlay */}
                 <div className="absolute bottom-4 left-4 text-white">
-                  <h2 className="text-3xl font-bold mb-2">{selectedSite.name}</h2>
+                  <h2 className="text-3xl font-bold mb-2">{selectedSite?.name || 'Unnamed Site'}</h2>
                   <div className="flex items-center space-x-4">
                     <div className="flex items-center space-x-1">
                       <MapPin className="w-4 h-4" />
                       <span>{getLocationString(selectedSite.location)}</span>
                     </div>
-                    <div className="flex items-center space-x-1">
+                    {/*<div className="flex items-center space-x-1">
                       <Star className="w-4 h-4 text-yellow-400 fill-current" />
                       <span>4.5</span>
                       <span className="text-sm opacity-80">(125 reviews)</span>
-                    </div>
+                    </div>*/}
                   </div>
                 </div>
               </div>
@@ -732,7 +738,7 @@ const ExplorePage = () => {
                     <div>
                       <h3 className="text-xl font-semibold text-gray-800 mb-3">About</h3>
                       <p className="text-gray-600 leading-relaxed">
-                        {selectedSite.name} is a {selectedSite.type} located in {getLocationString(selectedSite.location)}. 
+                        {selectedSite?.name || 'This site'} is a {selectedSite.type} located in {getLocationString(selectedSite.location)}. 
                         {selectedSite?.features?.cuisine && ` Specializing in ${selectedSite?.features?.cuisine} cuisine.`}
                         {selectedSite?.artwork_details?.artist_name && ` Features artwork by ${selectedSite?.artwork_details.artist_name}.`}
                       </p>
@@ -770,7 +776,7 @@ const ExplorePage = () => {
                           <Marker position={[selectedSite.coordinates.latitude, selectedSite.coordinates.longitude]}>
                             <Popup>
                               <div className="p-2">
-                                <h4 className="font-semibold">{selectedSite.name}</h4>
+                                <h4 className="font-semibold">{selectedSite?.name || 'Cultural Site'}</h4>
                                 <p className="text-sm text-gray-600">{formatAddress(selectedSite.location)}</p>
                               </div>
                             </Popup>
@@ -900,9 +906,9 @@ const ExplorePage = () => {
                         onClick={() => {
                           if (navigator.share) {
                             navigator.share({
-                              title: selectedSite.name,
-                              text: `Check out ${selectedSite.name} - a ${selectedSite.type} in ${getLocationString(selectedSite.location)}`,
-                              url: window.location.href
+                              title: selectedSite?.name || 'Cultural Site',
+                              text: `Check out ${selectedSite?.name || 'this cultural site'} - a ${selectedSite.type} in ${getLocationString(selectedSite.location)}`,
+                              url: `https://www.google.com/maps/dir/?api=1&destination=${selectedSite.coordinates.latitude},${selectedSite.coordinates.longitude}`
                             });
                           }
                         }}

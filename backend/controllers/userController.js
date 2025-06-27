@@ -78,7 +78,7 @@ export const login = async (req, res) => {
       });
     }
 
-    if (!current_location || !current_location.latitude || !current_location.longitude) {
+    if (!current_location || !current_location?.latitude || !current_location?.longitude) {
       return res.status(400).json({
         status: false,
         code: 400,
