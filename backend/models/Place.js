@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Schema, model } from "mongoose";
 
 const placeSchema = new Schema({
@@ -41,4 +42,4 @@ const placeSchema = new Schema({
   minimize: true // removes empty nested objects before saving
 });
 
-export default model("Place", placeSchema);
+export default mongoose.models?.Place || mongoose.model("Place", placeSchema);

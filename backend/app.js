@@ -9,6 +9,7 @@ import cors from "cors";
 import userRoutes from './routes/userRoutes.js';
 import placeRoutes from './routes/placeRoutes.js';
 import favoriteRoutes from './routes/favoriteRoutes.js';
+import moodRoutes from './routes/moodRoutes.js';
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use((err, req, res, next) => {
 app.use("/api/users", userRoutes);
 app.use("/api/places", placeRoutes);
 app.use("/api/favorites", favoriteRoutes);
+app.use("/api/mood", moodRoutes);
 
 // Start the server
 const PORT = process.env.PORT || 3000;

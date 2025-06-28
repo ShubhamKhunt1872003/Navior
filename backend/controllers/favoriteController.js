@@ -1,5 +1,5 @@
 // controllers/favoriteController.js
-import Favorite from '../models/Favorite.js';
+import Favorite from '../models/favorite.js';
 import mongoose from 'mongoose'; 
 const { ObjectId } = mongoose.Types; // Helper for ObjectId conversion
 

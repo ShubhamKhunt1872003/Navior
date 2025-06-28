@@ -99,5 +99,5 @@ for feature in geojson_data["features"]:
 if documents:
     places_collection.insert_many(documents)
 
-print(f"✅ Inserted: {len(documents)} documents")
-print(f"⚠️ Skipped: {skipped_count} documents (missing coordinates)")
+print(f"Inserted: {len(documents)} documents")
+print(f"Skipped: {skipped_count} documents (missing coordinates)")

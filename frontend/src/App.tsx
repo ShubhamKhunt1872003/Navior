@@ -9,7 +9,7 @@ import ExplorePage from './pages/ExplorePage';
 import MapViewPage from './pages/MapViewPage';
 import LocationManagerPage from './pages/LocationManagerPage';
 import MoodMatchPage from './pages/MoodMatchPage';
-import CompanionPage from './pages/CompanionPage';
+
 import FavoritesPage from './pages/FavoritesPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminLogin from './pages/admin/AdminLogin';
@@ -96,20 +96,6 @@ function App() {
                   transition={{ duration: 0.3 }}
                 >
                   <MoodMatchPage />
-                </motion.div>
-                <Footer />
-              </>
-            } />
-            <Route path="/companion" element={
-              <>
-                <Navbar />
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.3 }}
-                >
-                  <CompanionPage />
                 </motion.div>
                 <Footer />
               </>

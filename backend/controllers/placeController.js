@@ -1,6 +1,7 @@
-import Place from "../models/Place.js";
-import Favorite from "../models/Favorite.js";
+import Place from "../models/place.js";
 
+import Favorite from "../models/favorite.js";
+import { getDistance } from 'geolib';
 // @desc Get all places with pagination, search and category filter
 // @route GET /api/places
 // @access Public
@@ -62,3 +63,76 @@ export const getPlaces = async (req, res) => {
   }
 };
 
+const calculateTravelTime = (distance, mode = 'driving') => {
+  const speeds = {
+    driving: 50,
+    walking: 5, 
+    bicycling: 15,
+    transit: 30
+  };
+  
+  const speed = speeds[mode] || speeds.driving;
+  const timeHours = distance / 1000 / speed;
+  return Math.ceil(timeHours * 60);
+};
+
+export async function findNearDestinationWithRoute(req, res) {
+  try {
+    const { 
+      startingLat, 
+      startingLng, 
+      destinationLat, 
+      destinationLng
+    } = req.query;
+    
+    // Validate required coordinates
+    if (!startingLat || !startingLng || !destinationLat || !destinationLng) {
+      return res.status(400).json({
+        status: false,
+        code: 400,
+        message: "Both starting and destination coordinates are required"
+      });
+    }
+
+    // Parse coordinates
+    const startCoords = {
+      latitude: parseFloat(startingLat),
+      longitude: parseFloat(startingLng)
+    };
+
+    const destCoords = {
+      latitude: parseFloat(destinationLat),
+      longitude: parseFloat(destinationLng)
+    };
+
+    // Calculate direct route info between start and destination
+    const directDistance = getDistance(startCoords, destCoords);
+    const directWalkingTime = calculateTravelTime(directDistance, 'walking');
+    const directDrivingTime = calculateTravelTime(directDistance, 'driving');
+
+    res.json({
+      status: true,
+      code: 200,
+      message: "Successfully found route information",
+      data: {
+        directRoute: {
+          distance: {
+            meters: directDistance,
+            kilometers: (directDistance / 1000).toFixed(2)
+          },
+          walkingTime: directWalkingTime,
+          drivingTime: directDrivingTime
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error("Error finding route:", error);
+    res.status(500).json({ 
+      status: false, 
+      code: 500, 
+      message: "Server error",
+      error: error.message 
+    });
+  }
+}

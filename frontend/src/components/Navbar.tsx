@@ -10,7 +10,8 @@ import {
   X, 
   Compass,
   Sparkles,
-  LogOut
+  LogOut,
+  Home
 } from 'lucide-react';
 
 const Navbar = () => {
@@ -25,9 +26,9 @@ const Navbar = () => {
   const logoutRef = useRef<HTMLDivElement>(null);
 
   const navItems = [
+    { path: '/', label: 'Home', icon: Home },
     { path: '/explore', label: 'Explore', icon: Compass },
     { path: '/mood-match', label: 'MoodMatch', icon: Sparkles },
-    { path: '/companion', label: 'Find Companions', icon: Users },
     { path: '/favorites', label: 'Favorites', icon: Heart },
     { path: '/profile', label: 'Profile', icon: User },
   ];

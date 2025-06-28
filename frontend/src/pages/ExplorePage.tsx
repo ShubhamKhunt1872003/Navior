@@ -66,7 +66,7 @@ const ExplorePage = () => {
     { id: 'clock', label: 'Clock' },
     { id: 'gallery', label: 'Art Galleries' },
     { id: 'restaurant', label: 'Restaurants' },
-    { id: 'theatre', label: 'theatre' },
+    { id: 'theatre', label: 'Theatre' },
     { id: 'attraction', label: 'Attractions' }
   ];
 

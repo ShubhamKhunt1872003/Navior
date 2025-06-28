@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
+import { getPlaces, addFavorite, removeFavorite } from '../api/placeApi';
+import { getDistanceAndTime, RouteData } from '../api/routeApi';
+import { Place } from '../types/Place';
 import { 
   MapPin, 
   Search, 
@@ -12,7 +15,20 @@ import {
   Clock,
   Globe,
   Sparkles,
-  Camera
+  Camera,
+  Navigation,
+  Car,
+  MapIcon,
+  Loader,
+  AlertCircle,
+  Phone,
+  ExternalLink,
+  X,
+  Route as RouteIcon,
+  Timer,
+  Wifi,
+  CreditCard,
+  Utensils
 } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -25,10 +41,58 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
 
+// Custom marker icons
+const createStartIcon = () => L.divIcon({
+  html: '<div class="w-6 h-6 bg-green-500 rounded-full border-2 border-white shadow-lg flex items-center justify-center"><div class="w-2 h-2 bg-white rounded-full"></div></div>',
+  className: 'custom-marker',
+  iconSize: [24, 24],
+  iconAnchor: [12, 12]
+});
+
+const createDestinationIcon = () => L.divIcon({
+  html: '<div class="w-6 h-6 bg-red-500 rounded-full border-2 border-white shadow-lg flex items-center justify-center"><div class="w-2 h-2 bg-white rounded-full"></div></div>',
+  className: 'custom-marker',
+  iconSize: [24, 24],
+  iconAnchor: [12, 12]
+});
+
+const createPlaceIcon = (type: string) => {
+  const colors = {
+    museum: 'bg-blue-500',
+    artwork: 'bg-purple-500',
+    bench: 'bg-green-500',
+    clock: 'bg-orange-500',
+    gallery: 'bg-pink-500',
+    restaurant: 'bg-red-500',
+    theatre: 'bg-indigo-500',
+    attraction: 'bg-teal-500'
+  };
+  
+  const color = colors[type as keyof typeof colors] || 'bg-gray-500';
+  
+  return L.divIcon({
+    html: `<div class="w-6 h-6 ${color} rounded-full border-2 border-white shadow-lg"></div>`,
+    className: 'custom-marker',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12]
+  });
+};
+
 const LandingPage = () => {
   const [startLocation, setStartLocation] = useState('');
   const [destination, setDestination] = useState('');
-  const [mapCenter, setMapCenter] = useState<[number, number]>([52.5200, 13.4050]); // Berlin
+  const [mapCenter, setMapCenter] = useState<[number, number]>([50.8278, 12.9214]); // Chemnitz
+  const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
+  const [destinationCoords, setDestinationCoords] = useState<[number, number] | null>(null);
+  const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
+  const [searchSuggestions, setSearchSuggestions] = useState<Place[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [routeData, setRouteData] = useState<RouteData | null>(null);
+  const [showPlaceModal, setShowPlaceModal] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [favoriteAnimation, setFavoriteAnimation] = useState<string | null>(null);
 
   const features = [
     {
@@ -57,50 +121,206 @@ const LandingPage = () => {
     }
   ];
 
-  const culturalSites = [
-    {
-      id: 1,
-      name: 'Brandenburg Gate',
-      position: [52.5163, 13.3777] as [number, number],
-      description: 'Iconic neoclassical monument and symbol of German reunification.',
-      rating: 4.8
-    },
-    {
-      id: 2,
-      name: 'Museum Island',
-      position: [52.5211, 13.3983] as [number, number],
-      description: 'UNESCO World Heritage site with five world-famous museums.',
-      rating: 4.9
-    },
-    {
-      id: 3,
-      name: 'Berlin Cathedral',
-      position: [52.5190, 13.4009] as [number, number],
-      description: 'Magnificent baroque cathedral with stunning dome views.',
-      rating: 4.7
-    },
-    {
-      id: 4,
-      name: 'East Side Gallery',
-      position: [52.5058, 13.4394] as [number, number],
-      description: 'Longest remaining section of the Berlin Wall, now an open-air gallery.',
-      rating: 4.6
-    }
-  ];
-
+  // Auto-detect user location
   useEffect(() => {
-    // Get user's location if available
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          setMapCenter([position.coords.latitude, position.coords.longitude]);
+          const coords: [number, number] = [position.coords.latitude, position.coords.longitude];
+          setCurrentLocation(coords);
+          setMapCenter(coords);
         },
-        () => {
-          // Keep default Berlin coordinates if geolocation fails
+        (error) => {
+          console.log('Geolocation error:', error);
+          // Keep default Chemnitz coordinates
         }
       );
     }
   }, []);
+
+  // Search for places
+  const searchPlaces = async (query: string) => {
+    if (!query.trim() || query.length < 2) {
+      setSearchSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    setSearchLoading(true);
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        // For demo purposes, show some mock suggestions
+        setSearchSuggestions([]);
+        setShowSuggestions(false);
+        return;
+      }
+
+      const response = await getPlaces(token, 1, 5, query, '');
+      setSearchSuggestions(response.data.data);
+      setShowSuggestions(true);
+    } catch (error) {
+      console.error('Search error:', error);
+      setSearchSuggestions([]);
+      setShowSuggestions(false);
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  // Handle destination selection
+  const selectDestination = (place: Place) => {
+    setDestination(place.name || place.type);
+    setDestinationCoords([place.coordinates.latitude, place.coordinates.longitude]);
+    setSelectedPlace(place);
+    setShowSuggestions(false);
+    
+    // Auto-center map to show both start and destination
+    if (currentLocation) {
+      const bounds = L.latLngBounds([
+        currentLocation,
+        [place.coordinates.latitude, place.coordinates.longitude]
+      ]);
+      // Calculate center
+      const center = bounds.getCenter();
+      setMapCenter([center.lat, center.lng]);
+    } else {
+      setMapCenter([place.coordinates.latitude, place.coordinates.longitude]);
+    }
+  };
+
+  // Find route and get distance/time
+  const findRoute = async () => {
+    if (!currentLocation || !destinationCoords) {
+      setError('Please set both start and destination locations');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('Please login to find routes');
+      }
+
+      const response = await getDistanceAndTime(
+        token,
+        currentLocation[0],
+        currentLocation[1],
+        destinationCoords[0],
+        destinationCoords[1]
+      );
+      console.log('Route data:', response.data.data);
+
+      setRouteData(response.data.data);
+    } catch (error) {
+      console.error('Route finding error:', error);
+      setError(error instanceof Error ? error.message : 'Failed to find route');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle place click
+  const handlePlaceClick = (place: Place) => {
+    setSelectedPlace(place);
+    setShowPlaceModal(true);
+  };
+
+  // Toggle favorite
+  const toggleFavorite = async (placeId: string) => {
+    setFavoriteAnimation(placeId);
+    
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) throw new Error('Not authenticated');
+
+      const place = selectedPlace;
+      if (!place || place._id !== placeId) return;
+
+      // Optimistic UI update
+      setSelectedPlace(prev => prev ? { ...prev, isFavorite: !prev.isFavorite } : null);
+
+      // API call
+      if (place.isFavorite) {
+        await removeFavorite(token, placeId);
+      } else {
+        await addFavorite(token, placeId);
+      }
+    } catch (err) {
+      console.error('Error toggling favorite:', err);
+      // Revert on error
+      setSelectedPlace(prev => prev ? { ...prev, isFavorite: !prev.isFavorite } : null);
+    } finally {
+      setTimeout(() => setFavoriteAnimation(null), 600);
+    }
+  };
+
+  // Format time
+  const formatTime = (minutes: number) => {
+    if (minutes < 60) {
+      return `${minutes} min`;
+    }
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return `${hours}h ${mins}m`;
+  };
+
+  // Format address from location object
+  const formatAddress = (location: Place['location']) => {
+    const parts = [
+      location.house_number,
+      location.street,
+      location.postcode,
+      location.city
+    ].filter(Boolean);
+    return parts.join(', ') || 'Address not available';
+  };
+
+  // Get full location string
+  const getLocationString = (location: Place['location']) => {
+    return location.city || 'Location not specified';
+  };
+
+  // Get available features for a place
+  const getPlaceFeatures = (place: Place) => {
+    const features = [];
+    
+    if (place.features?.wheelchair_accessible === 'yes') features.push('Wheelchair Accessible');
+    if (place.features?.internet_access === 'yes' || place.features?.internet_access === 'wlan') features.push('WiFi');
+    if (place.features?.outdoor_seating === 'yes') features.push('Outdoor Seating');
+    if (place.features?.takeaway === 'yes') features.push('Takeaway');
+    
+    // Safely check payment methods
+    if (place.payment_methods?.credit_cards === 'yes') features.push('Credit Cards');
+    if (place.payment_methods?.cash === 'yes') features.push('Cash');
+    
+    // Safely check diet options
+    if (place.features?.diet?.vegetarian === 'yes') features.push('Vegetarian');
+    if (place.features?.diet?.vegan === 'yes') features.push('Vegan');
+    
+    return features;
+  };
+
+  // Get feature icons
+  const getFeatureIcon = (feature: string) => {
+    switch (feature.toLowerCase()) {
+      case 'wifi':
+      case 'internet_access':
+        return <Wifi className="w-4 h-4" />;
+      case 'parking':
+        return <Car className="w-4 h-4" />;
+      case 'credit_cards':
+        return <CreditCard className="w-4 h-4" />;
+      case 'restaurant':
+      case 'cuisine':
+        return <Utensils className="w-4 h-4" />;
+      default:
+        return <Star className="w-4 h-4" />;
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -115,56 +335,142 @@ const LandingPage = () => {
           >
             <h1 className="text-4xl md:text-6xl font-bold text-white mb-6">
               Discover Culture,<br />
-              <span className="text-emerald-200">Connect with Explorers</span>
+              <span className="text-emerald-200">Plan Your Journey</span>
             </h1>
             <p className="text-xl text-emerald-100 mb-8 max-w-3xl mx-auto">
-              Explore authentic cultural landmarks and connect with like-minded travelers 
-              who share your passion for heritage and discovery.
+              Find cultural landmarks, plan your route with distance and time calculations, and connect with 
+              fellow explorers for an unforgettable cultural experience.
             </p>
 
-            {/* Search Card */}
+            {/* Route Planning Card */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.4 }}
               className="bg-white rounded-2xl shadow-2xl p-8 max-w-4xl mx-auto mb-12"
             >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                 <div>
                   <label className="form-label">From</label>
                   <div className="relative">
-                    <MapPin className="input-icon" />
+                    <Navigation className="input-icon" />
                     <input
                       type="text"
-                      placeholder="Your current location"
-                      value={startLocation}
-                      onChange={(e) => setStartLocation(e.target.value)}
-                      className="form-input pl-12"
+                      placeholder="Current Location"
+                      value="Current Location"
+                      readOnly
+                      className="form-input pl-12 bg-gray-100"
                     />
                   </div>
                 </div>
-                <div>
+                <div className="relative">
                   <label className="form-label">To</label>
                   <div className="relative">
                     <Search className="input-icon" />
                     <input
                       type="text"
-                      placeholder="Where do you want to explore?"
+                      placeholder="Search cultural sites..."
                       value={destination}
-                      onChange={(e) => setDestination(e.target.value)}
+                      onChange={(e) => {
+                        setDestination(e.target.value);
+                        searchPlaces(e.target.value);
+                      }}
                       className="form-input pl-12"
                     />
+                    {searchLoading && (
+                      <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                        <Loader className="w-4 h-4 text-gray-400 animate-spin" />
+                      </div>
+                    )}
                   </div>
+                  
+                  {/* Search Suggestions */}
+                  {showSuggestions && searchSuggestions.length > 0 && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg z-50 mt-1 max-h-60 overflow-y-auto"
+                    >
+                      {searchSuggestions.map((place) => (
+                        <motion.button
+                          key={place._id}
+                          whileHover={{ backgroundColor: '#f0fdf4' }}
+                          onClick={() => selectDestination(place)}
+                          className="w-full text-left px-4 py-3 hover:bg-emerald-50 border-b border-gray-100 last:border-b-0"
+                        >
+                          <div className="flex items-center space-x-3">
+                            <div className="w-8 h-8 bg-emerald-100 rounded-lg flex items-center justify-center">
+                              <MapPin className="w-4 h-4 text-emerald-600" />
+                            </div>
+                            <div>
+                              <div className="font-medium text-gray-800">{place.name || place.type}</div>
+                              <div className="text-sm text-gray-500">{place.location.city}</div>
+                            </div>
+                          </div>
+                        </motion.button>
+                      ))}
+                    </motion.div>
+                  )}
                 </div>
               </div>
+
+              {error && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center space-x-2"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-600" />
+                  <span className="text-sm text-red-600">{error}</span>
+                </motion.div>
+              )}
+
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="btn-primary w-full mt-6 flex items-center justify-center space-x-2"
+                onClick={findRoute}
+                disabled={loading || !currentLocation || !destinationCoords}
+                className="btn-primary w-full flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <span>Start Exploring</span>
-                <ArrowRight className="w-5 h-5" />
+                {loading ? (
+                  <Loader className="w-5 h-5 animate-spin" />
+                ) : (
+                  <>
+                    <RouteIcon className="w-5 h-5" />
+                    <span>Calculate Distance & Time</span>
+                  </>
+                )}
               </motion.button>
+
+              {/* Route Information */}
+              {routeData && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-6 p-4 bg-emerald-50 rounded-lg"
+                >
+                  <h3 className="font-semibold text-emerald-800 mb-3">Route Information</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-emerald-600">
+                        {routeData.directRoute.distance.kilometers}km
+                      </div>
+                      <div className="text-sm text-emerald-700">Distance</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-emerald-600">
+                        {formatTime(routeData.directRoute.drivingTime)}
+                      </div>
+                      <div className="text-sm text-emerald-700">Driving Time</div>
+                    </div>
+                  </div>
+                  <div className="mt-4 text-center">
+                    <div className="text-lg font-medium text-emerald-600">
+                      {formatTime(routeData.directRoute.walkingTime)} walking time
+                    </div>
+                  </div>
+                </motion.div>
+              )}
             </motion.div>
 
             {/* Interactive Map */}
@@ -184,20 +490,105 @@ const LandingPage = () => {
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
-                {culturalSites.map((site) => (
-                  <Marker key={site.id} position={site.position}>
+                
+                {/* Start Location Marker */}
+                {currentLocation && (
+                  <Marker position={currentLocation} icon={createStartIcon()}>
                     <Popup>
                       <div className="p-2">
-                        <h3 className="font-semibold text-gray-800 mb-1">{site.name}</h3>
-                        <p className="text-sm text-gray-600 mb-2">{site.description}</p>
-                        <div className="flex items-center space-x-1">
-                          <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                          <span className="text-sm font-medium">{site.rating}</span>
-                        </div>
+                        <h3 className="font-semibold text-gray-800 mb-1">Start Location</h3>
+                        <p className="text-sm text-gray-600">{startLocation || 'Current Location'}</p>
                       </div>
                     </Popup>
                   </Marker>
-                ))}
+                )}
+
+                {/* Destination Marker with Place Details */}
+                {destinationCoords && selectedPlace && (
+                  <Marker 
+                    position={destinationCoords} 
+                    icon={createPlaceIcon(selectedPlace.type)}
+                    eventHandlers={{
+                      click: () => handlePlaceClick(selectedPlace)
+                    }}
+                  >
+                    <Popup>
+                      <div className="p-3 min-w-72">
+                        <div className="flex items-start justify-between mb-3">
+                          <div>
+                            <h3 className="font-semibold text-gray-800 mb-1">
+                              {selectedPlace.name || 'Unnamed Site'}
+                            </h3>
+                            <span className="inline-block px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs font-medium capitalize">
+                              {selectedPlace.type}
+                            </span>
+                          </div>
+                          <motion.button
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.9 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavorite(selectedPlace._id);
+                            }}
+                            className={`p-1 rounded-full transition-colors duration-200 ${
+                              selectedPlace.isFavorite
+                                ? 'text-red-500'
+                                : 'text-gray-400 hover:text-red-500'
+                            }`}
+                          >
+                            <Heart className={`w-4 h-4 ${selectedPlace.isFavorite ? 'fill-current' : ''}`} />
+                          </motion.button>
+                        </div>
+
+                        <div className="space-y-2 text-sm">
+                          <div className="flex items-center space-x-2">
+                            <MapPin className="w-4 h-4 text-gray-400" />
+                            <span>{getLocationString(selectedPlace.location)}</span>
+                          </div>
+                          
+                          {selectedPlace.opening_hours && (
+                            <div className="flex items-center space-x-2">
+                              <Clock className="w-4 h-4 text-gray-400" />
+                              <span>{selectedPlace.opening_hours}</span>
+                            </div>
+                          )}
+
+                          {getPlaceFeatures(selectedPlace).length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-2">
+                              {getPlaceFeatures(selectedPlace).slice(0, 3).map((feature, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-medium"
+                                >
+                                  {feature}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <motion.button
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => handlePlaceClick(selectedPlace)}
+                          className="w-full bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors duration-200 mt-3"
+                        >
+                          View Full Details
+                        </motion.button>
+                      </div>
+                    </Popup>
+                  </Marker>
+                )}
+
+                {/* Route Line */}
+                {currentLocation && destinationCoords && (
+                  <Polyline
+                    positions={[currentLocation, destinationCoords]}
+                    color="#059669"
+                    weight={4}
+                    opacity={0.7}
+                  />
+                )}
               </MapContainer>
             </motion.div>
 
@@ -211,8 +602,8 @@ const LandingPage = () => {
               <Link to="/explore" className="btn-secondary">
                 Explore Cultural Sites
               </Link>
-              <Link to="/companion" className="btn-secondary">
-                Find Travel Companions
+              <Link to="/mood-match" className="btn-secondary">
+                Try Mood Match
               </Link>
             </motion.div>
           </motion.div>
@@ -305,22 +696,231 @@ const LandingPage = () => {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
               >
-                <Link to="/auth" className="btn-primary text-lg px-8 py-4">
+                <Link to="/explore" className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white px-8 py-4 rounded-lg font-semibold hover:from-emerald-700 hover:to-emerald-800 transition-all duration-200 shadow-lg hover:shadow-xl text-lg">
                   Start Exploring Today
-                </Link>
-              </motion.div>
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Link to="/mood-match" className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white px-8 py-4 rounded-lg font-semibold hover:from-emerald-700 hover:to-emerald-800 transition-all duration-200 shadow-lg hover:shadow-xl text-lg">
-                  Try MoodMatch
                 </Link>
               </motion.div>
             </div>
           </motion.div>
         </div>
       </section>
+
+      {/* Place Details Modal */}
+      <AnimatePresence>
+        {showPlaceModal && selectedPlace && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+            onClick={() => setShowPlaceModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="relative p-6 border-b border-gray-200">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-2xl font-bold text-gray-800 mb-2">
+                      {selectedPlace.name || 'Unnamed Site'}
+                    </h2>
+                    <div className="flex items-center space-x-3">
+                      <span className="inline-block px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-sm font-medium capitalize">
+                        {selectedPlace.type}
+                      </span>
+                      <div className="flex items-center space-x-1">
+                        <MapPin className="w-4 h-4 text-gray-400" />
+                        <span className="text-sm text-gray-600">{getLocationString(selectedPlace.location)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <motion.button
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => toggleFavorite(selectedPlace._id)}
+                      className={`p-2 rounded-full transition-colors duration-200 ${
+                        selectedPlace.isFavorite
+                          ? 'text-red-500 bg-red-50'
+                          : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
+                      }`}
+                    >
+                      <Heart className={`w-5 h-5 ${selectedPlace.isFavorite ? 'fill-current' : ''} ${
+                        favoriteAnimation === selectedPlace._id ? 'animate-bounce' : ''
+                      }`} />
+                    </motion.button>
+                    
+                    <motion.button
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => setShowPlaceModal(false)}
+                      className="p-2 text-gray-400 hover:text-gray-600 transition-colors duration-200"
+                    >
+                      <X className="w-6 h-6" />
+                    </motion.button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Content */}
+              <div className="p-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Left Column */}
+                  <div className="space-y-6">
+                    {/* Description */}
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-800 mb-3">About</h3>
+                      <p className="text-gray-600 leading-relaxed">
+                        {selectedPlace.name || 'This site'} is a {selectedPlace.type} located in {getLocationString(selectedPlace.location)}.
+                        {selectedPlace.features?.cuisine && ` Specializing in ${selectedPlace.features.cuisine} cuisine.`}
+                        {selectedPlace.artwork_details?.artist_name && ` Features artwork by ${selectedPlace.artwork_details.artist_name}.`}
+                      </p>
+                    </div>
+
+                    {/* Features */}
+                    {getPlaceFeatures(selectedPlace).length > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-800 mb-3">Features & Amenities</h3>
+                        <div className="grid grid-cols-2 gap-3">
+                          {getPlaceFeatures(selectedPlace).map((feature, index) => (
+                            <div
+                              key={index}
+                              className="flex items-center space-x-2 p-3 bg-emerald-50 rounded-lg"
+                            >
+                              {getFeatureIcon(feature)}
+                              <span className="text-sm font-medium text-emerald-700">{feature}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Contact Info */}
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-800 mb-3">Contact Information</h3>
+                      <div className="space-y-3">
+                        <div className="flex items-start space-x-3">
+                          <MapPin className="w-5 h-5 text-gray-400 mt-0.5" />
+                          <div>
+                            <div className="text-sm font-medium text-gray-800">Address</div>
+                            <div className="text-sm text-gray-600">{formatAddress(selectedPlace.location)}</div>
+                          </div>
+                        </div>
+                        
+                        {selectedPlace.contact?.phone && (
+                          <div className="flex items-center space-x-3">
+                            <Phone className="w-5 h-5 text-gray-400" />
+                            <div>
+                              <div className="text-sm font-medium text-gray-800">Phone</div>
+                              <a 
+                                href={`tel:${selectedPlace.contact.phone}`}
+                                className="text-sm text-emerald-600 hover:text-emerald-700"
+                              >
+                                {selectedPlace.contact.phone}
+                              </a>
+                            </div>
+                          </div>
+                        )}
+
+                        {selectedPlace.contact?.website && (
+                          <div className="flex items-center space-x-3">
+                            <Globe className="w-5 h-5 text-gray-400" />
+                            <div>
+                              <div className="text-sm font-medium text-gray-800">Website</div>
+                              <a 
+                                href={selectedPlace.contact.website.startsWith('http') 
+                                  ? selectedPlace.contact.website 
+                                  : `https://${selectedPlace.contact.website}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sm text-emerald-600 hover:text-emerald-700 flex items-center space-x-1"
+                              >
+                                <span>{selectedPlace.contact.website}</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                          </div>
+                        )}
+
+                        {selectedPlace.opening_hours && (
+                          <div className="flex items-center space-x-3">
+                            <Clock className="w-5 h-5 text-gray-400" />
+                            <div>
+                              <div className="text-sm font-medium text-gray-800">Opening Hours</div>
+                              <div className="text-sm text-gray-600">{selectedPlace.opening_hours}</div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Column */}
+                  <div className="space-y-6">
+                    {/* Payment Methods */}
+                    {(selectedPlace.payment_methods?.cash || selectedPlace.payment_methods?.credit_cards) && (
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-800 mb-3">Payment Methods</h3>
+                        <div className="space-y-2">
+                          {selectedPlace.payment_methods?.cash === 'yes' && (
+                            <div className="flex items-center space-x-2">
+                              <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
+                              <span className="text-sm text-gray-600">Cash accepted</span>
+                            </div>
+                          )}
+                          {selectedPlace.payment_methods?.credit_cards === 'yes' && (
+                            <div className="flex items-center space-x-2">
+                              <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
+                              <span className="text-sm text-gray-600">Credit cards accepted</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="space-y-3">
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        className="btn-primary w-full"
+                        onClick={() => {
+                          const url = `https://www.google.com/maps/dir/?api=1&destination=${selectedPlace.coordinates.latitude},${selectedPlace.coordinates.longitude}`;
+                          window.open(url, '_blank');
+                        }}
+                      >
+                        Get Directions
+                      </motion.button>
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        className="btn-secondary w-full"
+                        onClick={() => {
+                          if (navigator.share) {
+                            navigator.share({
+                              title: selectedPlace.name || 'Cultural Site',
+                              text: `Check out ${selectedPlace.name || 'this cultural site'} - a ${selectedPlace.type} in ${getLocationString(selectedPlace.location)}`,
+                              url: `https://www.google.com/maps/dir/?api=1&destination=${selectedPlace.coordinates.latitude},${selectedPlace.coordinates.longitude}`
+                            });
+                          }
+                        }}
+                      >
+                        Share Location
+                      </motion.button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

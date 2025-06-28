@@ -199,7 +199,13 @@ body {
 .leaflet-popup-tip {
   z-index: 1001 !important;
 }
+.leaflet-marker-icon {
+  z-index: 1000 !important;
+}
 
+.leaflet-popup {
+  z-index: 1001 !important;
+}
 /* Ensure popup appears above map controls */
 .leaflet-control-container {
   z-index: 999 !important;

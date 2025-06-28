@@ -19,12 +19,15 @@ import {
   Trash2
 } from 'lucide-react';
  import {getProfile, updateProfile} from '../api/profileApi';
+ import { getPlaces, removeFavorite } from '../api/placeApi';
  import SnackbarAlert from '../components/SnackbarAlert';
+ import { Place } from '../types/Place';
 
 const ProfilePage = () => {
   const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
   const [showSessionConfirm, setShowSessionConfirm] = useState(false);
+  const [favorites, setFavorites] = useState<Place[]>([]);
   const [profileData, setProfileData] = useState({
     full_name: '',
     email: '',
@@ -92,6 +95,25 @@ const ProfilePage = () => {
 
     fetchProfile();
   }, [token]);
+
+  const fetchFavorites = async () => {     
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      // Use the same getPlaces API but with favorites=true
+      const response = await getPlaces(token, 1, 100, '', '', true);
+      setFavorites(response.data.data);
+    } catch (err) {
+      console.error('Error fetching favorites:', err);
+    }
+  };
+  
+  useEffect(() => {
+    fetchFavorites();
+  }, []);
   
   const [editData, setEditData] = useState(profileData);
 
@@ -145,7 +167,7 @@ const ProfilePage = () => {
   };
 
     const [locationName, setLocationName] = useState('Loading location...');
-
+  
   useEffect(() => {
     const fetchLocationName = async () => {
       try {
@@ -295,7 +317,7 @@ const ProfilePage = () => {
                       className={`form-input ${!isEditing ? 'bg-gray-50' : ''}`}
                     >
                       {moods.map(mood => (
-                        <option key={mood} value={mood}>{mood}</option>
+                        <option key={mood} value={mood.toLowerCase()}>{mood}</option>
                       ))}
                     </select>
                   </div>
@@ -384,28 +406,7 @@ const ProfilePage = () => {
                     <Heart className="w-4 h-4 text-red-500" />
                     <span className="text-sm text-gray-600">Favorite Sites</span>
                   </div>
-                  <span className="font-semibold text-emerald-600">{userStats.favoriteSites}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <MapPin className="w-4 h-4 text-blue-500" />
-                    <span className="text-sm text-gray-600">Sites Visited</span>
-                  </div>
-                  <span className="font-semibold text-emerald-600">{userStats.visitedSites}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Users className="w-4 h-4 text-purple-500" />
-                    <span className="text-sm text-gray-600">Companions</span>
-                  </div>
-                  <span className="font-semibold text-emerald-600">{userStats.companions}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Star className="w-4 h-4 text-yellow-500" />
-                    <span className="text-sm text-gray-600">Average Rating</span>
-                  </div>
-                  <span className="font-semibold text-emerald-600">{userStats.averageRating}</span>
+                  <span className="font-semibold text-emerald-600">{favorites.length}</span>
                 </div>
               </div>
             </motion.div>
@@ -414,7 +415,7 @@ const ProfilePage = () => {
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
               className="card p-6 border-orange-200"
             >
               <h3 className="text-lg font-semibold text-orange-600 mb-4 flex items-center">
@@ -436,7 +437,7 @@ const ProfilePage = () => {
           </div>
         </div>
 
-        {/* Delete Confirmation Modal */}
+        {/* Logout Confirmation Modal */}
         {showSessionConfirm && (
           <motion.div
             initial={{ opacity: 0 }}
