@@ -269,15 +269,7 @@ const AuthPage = () => {
           )}
         </div>
 
-        {/* Admin Login Link */}
-        <div className="text-center mt-6">
-          <Link 
-            to="/admin" 
-            className="text-sm text-gray-500 hover:text-emerald-600 transition-colors duration-200"
-          >
-            Admin Access
-          </Link>
-        </div>
+
         <SnackbarAlert
           open={snackbar.open}
           message={snackbar.message}

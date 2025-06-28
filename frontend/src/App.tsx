@@ -12,8 +12,6 @@ import MoodMatchPage from './pages/MoodMatchPage';
 
 import FavoritesPage from './pages/FavoritesPage';
 import ProfilePage from './pages/ProfilePage';
-import AdminLogin from './pages/admin/AdminLogin';
-import AdminDashboard from './pages/admin/AdminDashboard';
 import './index.css';
 
 function App() {
@@ -127,26 +125,6 @@ function App() {
                 </motion.div>
                 <Footer />
               </>
-            } />
-            <Route path="/admin" element={
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.3 }}
-              >
-                <AdminLogin />
-              </motion.div>
-            } />
-            <Route path="/admin/dashboard" element={
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.3 }}
-              >
-                <AdminDashboard />
-              </motion.div>
             } />
           </Routes>
         </AnimatePresence>
