@@ -356,7 +356,7 @@ const LandingPage = () => {
                     <input
                       type="text"
                       placeholder="Current Location"
-                      value="Chemnitz"
+                      value="Current Location"
                       readOnly
                       className="form-input pl-12 bg-gray-100"
                     />
