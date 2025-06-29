@@ -74,7 +74,7 @@ const AuthPage = () => {
       }
     } catch (err: any) {
       console.error(err);
-      showSnackbar(err.response?.data?.message || 'Something went wrong', 'error');
+      showSnackbar(err.response.data.message || 'Something went wrong', 'error');
     }
   };
 
@@ -237,15 +237,6 @@ const AuthPage = () => {
               {isLogin ? 'Sign In' : 'Create Account'}
             </motion.button>
           </form>
-
-          {/* Forgot Password */}
-          {isLogin && (
-            <div className="text-center mt-6">
-              <a href="#" className="text-sm text-emerald-600 hover:text-emerald-700 transition-colors duration-200">
-                Forgot your password?
-              </a>
-            </div>
-          )}
 
           {/* Terms for Registration */}
           {!isLogin && (

@@ -1,9 +1,7 @@
 import './config/env.js';
-
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
-
 
 // Import user routes
 import userRoutes from './routes/userRoutes.js';

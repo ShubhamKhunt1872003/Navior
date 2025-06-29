@@ -14,6 +14,7 @@ const moodCategoryMap = {
   spiritual: ['artwork', 'museum']
 };
 
+//GET PLACES BY MOOD
 export const getPlacesByMood = async (req, res) => {
   try {
     const { mood } = req.query;

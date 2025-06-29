@@ -32,8 +32,7 @@ const Footer = () => {
               <span className="text-2xl font-bold text-white">Navior</span>
             </div>
             <p className="text-gray-300 mb-6 max-w-md">
-              Discover cultural landmarks and connect with like-minded travelers. 
-              Explore the world through local heritage and shared experiences.
+            Discover cultural landmarks and explore the world through local heritage and authentic experiences. Immerse yourself in diverse traditions, vibrant histories, and hidden gems rooted in the heart of Chemnitz.   
             </p>
             <div className="flex space-x-4">
               <motion.a

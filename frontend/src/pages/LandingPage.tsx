@@ -95,31 +95,31 @@ const LandingPage = () => {
   const [favoriteAnimation, setFavoriteAnimation] = useState<string | null>(null);
 
   const features = [
-    {
-      icon: MapPin,
-      title: 'Cultural Discovery',
-      description: 'Explore authentic local heritage sites and hidden cultural gems',
-      color: 'from-emerald-600 to-emerald-700'
-    },
-    {
-      icon: Users,
-      title: 'Find Companions',
-      description: 'Connect with like-minded travelers who share your interests',
-      color: 'from-purple-600 to-pink-600'
-    },
-    {
-      icon: Heart,
-      title: 'Personalized Experience',
-      description: 'Get recommendations based on your mood and preferences',
-      color: 'from-orange-500 to-red-500'
-    },
-    {
-      icon: Globe,
-      title: 'Global Network',
-      description: 'Access cultural sites and companions worldwide',
-      color: 'from-blue-600 to-indigo-600'
-    }
-  ];
+  {
+    icon: MapPin,
+    title: 'Cultural Discovery',
+    description: 'Explore authentic local heritage sites and hidden cultural gems',
+    color: 'from-emerald-600 to-emerald-700'
+  },
+  {
+    icon: Sparkles,
+    title: 'Future Mood Match',
+    description: 'Find cultural sites in the future based on your mood match preferences',
+    color: 'from-purple-600 to-pink-600'
+  },
+  {
+    icon: Heart,
+    title: 'Favorite Places',
+    description: 'Add or remove your favorite cultural spots for easy access anytime',
+    color: 'from-orange-500 to-red-500'
+  },
+  {
+    icon: Globe,
+    title: 'Chemnitz Culture',
+    description: 'Explore culture-rich locations centered around Chemnitz city',
+    color: 'from-blue-600 to-indigo-600'
+  }
+];
 
   // Auto-detect user location
   useEffect(() => {
@@ -330,7 +330,7 @@ const LandingPage = () => {
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
+            transition={{ duration: 0.8, delay: 0. }}
             className="text-center mb-12"
           >
             <h1 className="text-4xl md:text-6xl font-bold text-white mb-6">
@@ -338,8 +338,7 @@ const LandingPage = () => {
               <span className="text-emerald-200">Plan Your Journey</span>
             </h1>
             <p className="text-xl text-emerald-100 mb-8 max-w-3xl mx-auto">
-              Find cultural landmarks, plan your route with distance and time calculations, and connect with 
-              fellow explorers for an unforgettable cultural experience.
+            Find cultural landmarks, plan your route with distance and time calculations, and explore based on your mood for an unforgettable cultural experience.
             </p>
 
             {/* Route Planning Card */}
@@ -357,7 +356,7 @@ const LandingPage = () => {
                     <input
                       type="text"
                       placeholder="Current Location"
-                      value="Current Location"
+                      value="Chemnitz"
                       readOnly
                       className="form-input pl-12 bg-gray-100"
                     />
@@ -497,7 +496,7 @@ const LandingPage = () => {
                     <Popup>
                       <div className="p-2">
                         <h3 className="font-semibold text-gray-800 mb-1">Start Location</h3>
-                        <p className="text-sm text-gray-600">{startLocation || 'Current Location'}</p>
+                        <p className="text-sm text-gray-600">{startLocation || 'Chemnitz'}</p>
                       </div>
                     </Popup>
                   </Marker>
@@ -688,8 +687,7 @@ const LandingPage = () => {
               Ready to Start Your Cultural Journey?
             </h2>
             <p className="text-xl text-gray-300 mb-12 max-w-3xl mx-auto">
-              Join our community of cultural explorers and discover amazing heritage sites 
-              with companions who share your passion.
+              Join our community of cultural explorers and discover amazing heritage sites that match your passion.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6">
               <motion.div

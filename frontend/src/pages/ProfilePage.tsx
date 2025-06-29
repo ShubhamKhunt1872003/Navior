@@ -299,7 +299,7 @@ const ProfilePage = () => {
                         name="email"
                         value={isEditing ? editData.email : profileData.email}
                         onChange={handleInputChange}
-                        disabled={!isEditing}
+                        disabled={true}
                         className={`form-input pl-12 ${!isEditing ? 'bg-gray-50' : ''}`}
                       />
                     </div>

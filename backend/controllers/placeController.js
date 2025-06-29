@@ -1,10 +1,8 @@
 import Place from "../models/place.js";
-
 import Favorite from "../models/favorite.js";
 import { getDistance } from 'geolib';
-// @desc Get all places with pagination, search and category filter
-// @route GET /api/places
-// @access Public
+
+// GET PLACES
 export const getPlaces = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -63,6 +61,7 @@ export const getPlaces = async (req, res) => {
   }
 };
 
+// Calculate distance between two coordinates
 const calculateTravelTime = (distance, mode = 'driving') => {
   const speeds = {
     driving: 50,
@@ -76,6 +75,7 @@ const calculateTravelTime = (distance, mode = 'driving') => {
   return Math.ceil(timeHours * 60);
 };
 
+// FIND NEAR DESTINATION WITH ROUTE
 export async function findNearDestinationWithRoute(req, res) {
   try {
     const { 

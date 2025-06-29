@@ -18,6 +18,15 @@ export const register = async (req, res) => {
       });
     }
 
+     const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{8,}$/;
+    if (!passwordRegex.test(password)) {
+      return res.status(400).json({
+        status: false,
+        code: 400,
+        message: "Password must be at least 8 characters long and include at least one letter, one number, and one special character"
+      });
+    }
+
     if (!current_location || !current_location.latitude || !current_location.longitude) {
       return res.status(400).json({
         status: false,
@@ -91,7 +100,7 @@ export const login = async (req, res) => {
       return res.status(401).json({
         status: false,
         code: 401,
-        message: "Invalid credentials"
+        message: "Email not found"
       });
     }
 

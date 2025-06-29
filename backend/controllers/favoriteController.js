@@ -3,6 +3,7 @@ import Favorite from '../models/favorite.js';
 import mongoose from 'mongoose'; 
 const { ObjectId } = mongoose.Types; // Helper for ObjectId conversion
 
+//ADD FAVORITE
 export const addFavorite = async (req, res) => {
   try {
     const { placeId } = req.body;
@@ -58,6 +59,8 @@ export const addFavorite = async (req, res) => {
   }
 };
 
+
+// REMOVE FAVORITE
 export const removeFavorite = async (req, res) => {
   try {
     const { placeId } = req.params;

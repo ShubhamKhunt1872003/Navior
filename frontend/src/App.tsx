@@ -3,13 +3,13 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import PrivateRoute from './components/PrivateRoute';
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 import ExplorePage from './pages/ExplorePage';
 import MapViewPage from './pages/MapViewPage';
 import LocationManagerPage from './pages/LocationManagerPage';
 import MoodMatchPage from './pages/MoodMatchPage';
-
 import FavoritesPage from './pages/FavoritesPage';
 import ProfilePage from './pages/ProfilePage';
 import './index.css';
@@ -33,6 +33,7 @@ function App() {
                 </motion.div>
               </>
             } />
+            
             <Route path="/auth" element={
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
@@ -43,88 +44,65 @@ function App() {
                 <AuthPage />
               </motion.div>
             } />
+
+            {/* Protected Routes */}
             <Route path="/explore" element={
-              <>
-                <Navbar />
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3 }}
-                >
+              <PrivateRoute>
+                <>
+                  <Navbar />
                   <ExplorePage />
-                </motion.div>
-                <Footer />
-              </>
+                  <Footer />
+                </>
+              </PrivateRoute>
             } />
+
             <Route path="/map-view" element={
-              <>
-                <Navbar />
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3 }}
-                >
+              <PrivateRoute>
+                <>
+                  <Navbar />
                   <MapViewPage />
-                </motion.div>
-              </>
+                </>
+              </PrivateRoute>
             } />
+
             <Route path="/location-manager" element={
-              <>
-                <Navbar />
-                <motion.div
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ duration: 0.3 }}
-                >
+              <PrivateRoute>
+                <>
+                  <Navbar />
                   <LocationManagerPage />
-                </motion.div>
-                <Footer />
-              </>
+                  <Footer />
+                </>
+              </PrivateRoute>
             } />
+
             <Route path="/mood-match" element={
-              <>
-                <Navbar />
-                <motion.div
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ duration: 0.3 }}
-                >
+              <PrivateRoute>
+                <>
+                  <Navbar />
                   <MoodMatchPage />
-                </motion.div>
-                <Footer />
-              </>
+                  <Footer />
+                </>
+              </PrivateRoute>
             } />
+
             <Route path="/favorites" element={
-              <>
-                <Navbar />
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  transition={{ duration: 0.3 }}
-                >
+              <PrivateRoute>
+                <>
+                  <Navbar />
                   <FavoritesPage />
-                </motion.div>
-                <Footer />
-              </>
+                  <Footer />
+                </>
+              </PrivateRoute>
             } />
+
             <Route path="/profile" element={
-              <>
-                <Navbar />
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3 }}
-                >
+              <PrivateRoute>
+                <>
+                  <Navbar />
                   <ProfilePage />
-                </motion.div>
-                <Footer />
-              </>
+                  <Footer />
+                </>
+              </PrivateRoute>
             } />
           </Routes>
         </AnimatePresence>
