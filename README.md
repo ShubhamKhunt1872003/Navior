@@ -30,6 +30,14 @@ Make sure the following are installed on your system:
 1. Make sure MongoDB is running locally on:
 mongodb://localhost:27017/
 
+
+2. Make sure the `Chemnitz.geojson` file is present in the same directory as `database.py`.
+
+3. Install required Python packages:
+```bash
+pip install pymongo
+```
+
 2. Run the following Python script to create and populate the database:
 
 ```bash
