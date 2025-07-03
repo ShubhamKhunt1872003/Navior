@@ -7,7 +7,7 @@ Navior is a cultural site exploration platform for Chemnitz. This project includ
 
 ---
 
-## 💻 Technology Stack
+## Technology Stack
 
 - **Frontend:** React.js, TypeScript, Vite
 - **Backend:** Node.js, Express.js
@@ -21,6 +21,10 @@ Make sure the following are installed on your system:
 - **Node.js** (v16.x or higher recommended)
 - **npm** (v9.x or higher recommended)
 - **Python** (v3.10 or higher recommended)
+- **pip** (Python package installer)   
+  > If `pip` is not installed, install it using:  
+  ```bash
+  python -m ensurepip --upgrade
 - **MongoDB** (v6.0 or higher recommended)
 
 ---
